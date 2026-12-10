@@ -1,0 +1,42 @@
+# WebMCP 体检报告
+
+- 按 Chrome 159 判断；扫了 3 个文件，3 个用到 WebMCP，识别出 6 个工具定义
+- 严重 12，注意 12，提示 10
+- 依据：[Chrome WebMCP API updates](https://developer.chrome.com/docs/ai/webmcp/updates)（2026-12-10 核对）
+
+| 文件:行 | 级别 | 规则 | 问题 | 改法 |
+|---|---|---|---|---|
+| examples/legacy-form.html:7 | 注意 | [WM104](https://developer.chrome.com/docs/ai/webmcp/updates#toolparamtitle-removed) | HTML 属性 toolparamtitle 在 Chrome 148 已删除，不再进入生成的 JSON Schema | 删掉这个属性；参数说明写在别处（官方说以后可能用 `<label>`，目前未定） |
+| examples/legacy-form.html:12 | 严重 | [WM101](https://developer.chrome.com/docs/ai/webmcp/updates#navigator-modelcontext-removed) | navigator.modelContext 在 Chrome 150 弃用、152 删除，Chrome 152 起拿到的是 undefined | 改成 document.modelContext；要兼容 150 以前写 `const mc = document.modelContext \|\| navigator.modelContext` |
+| examples/legacy-form.html:12 | 注意 | [WM105](https://developer.chrome.com/docs/ai/webmcp/updates#registertool-promise) | registerTool() 从 Chrome 151 起返回 Promise，这里没 await 也没 .catch，注册失败会变成未处理的 rejection | `try { await document.modelContext.registerTool(tool) } catch (e) { ... }`；批量注册用 Promise.allSettled |
+| examples/legacy-form.html:13 | 注意 | [WM209](https://developer.chrome.com/docs/ai/webmcp/updates#consequential-hint) | 工具 book_table：看起来是会改数据/花钱/发消息的操作（命中“book”），没标 consequentialHint: true | annotations: { readOnlyHint: false, consequentialHint: true }，代理执行前会先让用户确认 |
+| examples/legacy-form.html:17 | 提示 | WM207 | 工具 book_table：参数 date, people 都没写 description | 每个参数补一句 description，代理才知道填什么 |
+| examples/legacy-form.html:22 | 严重 | [WM106](https://developer.chrome.com/docs/ai/webmcp/updates#ontoolactivated-ontoolcancel) | toolcancel 事件从 Chrome 156 起挪到 document.modelContext，挂在 window 上收不到 | document.modelContext.addEventListener('toolcancel', ...)；要兼容旧版本照官方示例先判断 `'ontoolcancel' in document.modelContext` |
+| examples/legacy-shop.js:3 | 提示 | WM214 | 工具名 searchProducts 定义了 2 次（另见 modern-shop.js:5）；同一页面同时注册会让代理分不清 | 确认是按路由切换注册的；同时存在时改成不同的名字 |
+| examples/legacy-shop.js:4 | 提示 | WM210 | 工具 searchProducts：看起来只读（查询/获取类），可以标 readOnlyHint: true | annotations: { readOnlyHint: true } |
+| examples/legacy-shop.js:6 | 注意 | [WM204](https://developer.chrome.com/docs/ai/webmcp/updates#inputschema-type) | 工具 searchProducts：inputSchema 被 JSON.stringify 成了字符串；注册时要传对象 | 去掉 JSON.stringify |
+| examples/legacy-shop.js:10 | 提示 | [WM211](https://developer.chrome.com/docs/ai/webmcp/updates#untrusted-content-hint) | 工具 searchProducts：execute 里请求了网络，如果返回的是外部或未经核实的内容，应标 untrustedContentHint: true | annotations: { untrustedContentHint: true } |
+| examples/legacy-shop.js:10 | 提示 | [WM213](https://developer.chrome.com/docs/ai/webmcp/updates#execute-abort-signal) | 工具 searchProducts：execute 里调了 fetch 但没用 signal，用户/代理取消时请求还会跑完 | execute: async (input, { signal }) => { await fetch(url, { signal }) }（Chrome 153 起固定传入） |
+| examples/legacy-shop.js:15 | 提示 | WM214 | 工具名 placeOrder 定义了 2 次（另见 modern-shop.js:23）；同一页面同时注册会让代理分不清 | 确认是按路由切换注册的；同时存在时改成不同的名字 |
+| examples/legacy-shop.js:16 | 注意 | [WM209](https://developer.chrome.com/docs/ai/webmcp/updates#consequential-hint) | 工具 placeOrder：看起来是会改数据/花钱/发消息的操作（命中“Order”），没标 consequentialHint: true | annotations: { readOnlyHint: false, consequentialHint: true }，代理执行前会先让用户确认 |
+| examples/legacy-shop.js:22 | 注意 | WM205 | 工具 placeOrder：参数 qty 的 type 是 'int'，不是 JSON Schema 类型 | 用 string / number / integer / boolean / object / array / null |
+| examples/legacy-shop.js:24 | 严重 | WM205 | 工具 placeOrder：inputSchema.required 里的 'quantity' 在 properties 里没有定义 | 补上这个属性的定义，或从 required 删掉 |
+| examples/legacy-shop.js:26 | 注意 | WM208 | 工具 placeOrder：annotations 里的 readonlyHint 疑似拼错，应为 readOnlyHint（拼错了浏览器不会认） | 改成 readOnlyHint |
+| examples/legacy-shop.js:33 | 严重 | [WM101](https://developer.chrome.com/docs/ai/webmcp/updates#navigator-modelcontext-removed) | navigator.modelContext 在 Chrome 150 弃用、152 删除，Chrome 152 起拿到的是 undefined | 改成 document.modelContext；要兼容 150 以前写 `const mc = document.modelContext \|\| navigator.modelContext` |
+| examples/legacy-shop.js:33 | 严重 | [WM102](https://developer.chrome.com/docs/ai/webmcp/updates#providecontext-clearcontext-removed) | provideContext() 在 Chrome 147 已删除 | 改用 registerTool() 逐个注册；要撤掉某个工具用注册时传入的 AbortSignal |
+| examples/legacy-shop.js:36 | 严重 | [WM101](https://developer.chrome.com/docs/ai/webmcp/updates#navigator-modelcontext-removed) | navigator.modelContext 在 Chrome 150 弃用、152 删除，Chrome 152 起拿到的是 undefined | 改成 document.modelContext；要兼容 150 以前写 `const mc = document.modelContext \|\| navigator.modelContext` |
+| examples/legacy-shop.js:36 | 严重 | [WM103](https://developer.chrome.com/docs/ai/webmcp/updates#unregister-tool-signal) | unregisterTool() 在 Chrome 148 已删除，调用会抛 TypeError | registerTool(tool, { signal: controller.signal })，要注销时 controller.abort() |
+| examples/legacy-shop.js:39 | 严重 | [WM106](https://developer.chrome.com/docs/ai/webmcp/updates#ontoolactivated-ontoolcancel) | toolactivated 事件从 Chrome 156 起挪到 document.modelContext，挂在 window 上收不到 | document.modelContext.addEventListener('toolactivated', ...)；要兼容旧版本照官方示例先判断 `'ontoolactivated' in document.modelContext` |
+| examples/legacy-shop.js:42 | 严重 | [WM101](https://developer.chrome.com/docs/ai/webmcp/updates#navigator-modelcontext-removed) | navigator.modelContext 在 Chrome 150 弃用、152 删除，Chrome 152 起拿到的是 undefined | 改成 document.modelContext；要兼容 150 以前写 `const mc = document.modelContext \|\| navigator.modelContext` |
+| examples/legacy-shop.js:44 | 严重 | [WM108](https://developer.chrome.com/docs/ai/webmcp/updates#inputschema-type) | Chrome 155 起 getTools() 返回的 inputSchema 是对象，JSON.parse(对象) 会抛 SyntaxError | `typeof tool.inputSchema === 'string' ? JSON.parse(tool.inputSchema) : tool.inputSchema` |
+| examples/legacy-shop.js:45 | 注意 | [WM111](https://developer.chrome.com/docs/ai/webmcp/updates#tool-interface) | Chrome 160 起没填的 annotations 是 null 不是 undefined，严格比较 undefined 会判错 | 改成 `tool.annotations == null`（两个等号，同时匹配 null 和 undefined）或 `?? null` |
+| examples/legacy-shop.js:46 | 注意 | [WM109](https://developer.chrome.com/docs/ai/webmcp/updates#tool-interface) | getTools() 返回对象的 window 成员从 Chrome 160（2027-01-05 进稳定版）起改名 source | `const source = tool.source ?? tool.window` |
+| examples/legacy-shop.js:46 | 注意 | [WM110](https://developer.chrome.com/docs/ai/webmcp/updates#tool-interface) | Chrome 160 起 getTools() 返回 Tool 接口对象：JSON.stringify 得到 "{}"、展开 {...tool} 什么都不拷、structuredClone 会抛错（这里：JSON.stringify(tool)） | 逐个读需要的字段：name、title、description、origin、inputSchema、outputSchema、annotations、source |
+| examples/legacy-shop.js:48 | 严重 | [WM101](https://developer.chrome.com/docs/ai/webmcp/updates#navigator-modelcontext-removed) | navigator.modelContext 在 Chrome 150 弃用、152 删除，Chrome 152 起拿到的是 undefined | 改成 document.modelContext；要兼容 150 以前写 `const mc = document.modelContext \|\| navigator.modelContext` |
+| examples/legacy-shop.js:48 | 注意 | [WM107](https://developer.chrome.com/docs/ai/webmcp/updates#executetool-input-arguments) | executeTool() 从 Chrome 155 起直接收对象，JSON.stringify 后的字符串只是暂时兼容 | 直接传对象：executeTool(tool, { answer: 42 })；要兼容旧版本照官方示例 catch "Failed to parse input" 再传字符串 |
+| examples/legacy-shop.js:52 | 严重 | [WM101](https://developer.chrome.com/docs/ai/webmcp/updates#navigator-modelcontext-removed) | navigator.modelContext 在 Chrome 150 弃用、152 删除，Chrome 152 起拿到的是 undefined | 改成 document.modelContext；要兼容 150 以前写 `const mc = document.modelContext \|\| navigator.modelContext` |
+| examples/legacy-shop.js:52 | 注意 | [WM105](https://developer.chrome.com/docs/ai/webmcp/updates#registertool-promise) | registerTool() 从 Chrome 151 起返回 Promise，这里没 await 也没 .catch，注册失败会变成未处理的 rejection | `try { await document.modelContext.registerTool(tool) } catch (e) { ... }`；批量注册用 Promise.allSettled |
+| examples/legacy-shop.js:53 | 提示 | WM210 | 工具 getInternalState：看起来只读（查询/获取类），可以标 readOnlyHint: true | annotations: { readOnlyHint: true } |
+| examples/legacy-shop.js:53 | 提示 | [WM212](https://developer.chrome.com/docs/ai/webmcp/updates#debugging-annotation) | 工具 getInternalState：名字像调试工具，标 debugging: true 后通用代理会过滤掉它 | annotations: { readOnlyHint: true, debugging: true } |
+| examples/modern-shop.js:2 | 提示 | [WM101](https://developer.chrome.com/docs/ai/webmcp/updates#navigator-modelcontext-removed) | navigator.modelContext 兼容兜底：Chrome 152 已删除，这半句只对 149～151 起作用 | 不再支持 Chrome 151 及以下时删掉 `\|\| navigator.modelContext` |
+| examples/modern-shop.js:59 | 提示 | [WM108](https://developer.chrome.com/docs/ai/webmcp/updates#inputschema-type) | inputSchema 字符串兼容兜底：Chrome 155 起 getTools() 返回的就是对象 | 不再支持 154 及以下时去掉 typeof 判断 |

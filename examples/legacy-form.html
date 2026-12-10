@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="zh-CN">
+<head><meta charset="utf-8"><title>预约表单（演示）</title></head>
+<body>
+<!-- navigator.modelContext 写在注释里不算 -->
+<form id="booking">
+  <input name="date" type="date" toolparamtitle="预约日期">
+  <button>提交</button>
+</form>
+<script>
+  // 旧教程写法
+  navigator.modelContext.registerTool({
+    name: "book_table",
+    description: "预订餐厅桌位",
+    inputSchema: {
+      type: "object",
+      properties: { date: { type: "string" }, people: { type: "number" } },
+      required: ["date", "people"],
+    },
+    execute: async ({ date, people }) => reserve(date, people),
+  });
+  window.ontoolcancel = () => console.log("cancelled");
+</script>
+<script type="application/ld+json">{"note": "navigator.modelContext 在 JSON-LD 里不算代码"}</script>
+</body>
+</html>
